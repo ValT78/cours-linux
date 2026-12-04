@@ -165,7 +165,7 @@ unset zone
 echo "Valeur restante : <${zone}>"
 ```
 
-`nom=valeur` affecte du texte sans déclaration préalable. Colle le `=`. Le nom contient lettres, chiffres et `_`, et commence par une lettre ou `_`.
+`zone='Aurore Nord'` range le texte `Aurore Nord` dans la variable `zone`. Écris `nom=valeur` sans espace autour du `=`. Si tu tapes `zone = 'Aurore Nord'`, Bash essaie de lancer une commande nommée `zone`. Le nom de la variable commence par une lettre ou un `_`. Il peut aussi contenir des chiffres.
 
 `$zone` lit la valeur. Les accolades de `${zone}` délimitent le nom. `unset` supprime la variable. Ici, une variable absente donne un texte vide.
 
@@ -189,6 +189,8 @@ printf '%s\n' "${valeur}"
 Dans `'%s\n'`, `%s` insère le texte et `\n` termine la ligne. Le format se répète pour chaque valeur. Utilise `echo` pour les messages simples.
 
 ### Les paramètres d'appel
+
+Imagine que tu lances `bash preparation/parametres.sh nord 'Aurore Sud' secours`. Le script reçoit trois arguments. Les apostrophes gardent `Aurore Sud` en un seul argument. Dans le script, `$1` vaut `nord`, `$2` vaut `Aurore Sud` et `$#` vaut `3`.
 
 | Écriture | Valeur dans le script |
 |---|---|
@@ -253,13 +255,11 @@ code=$?
 echo "Statut conserve : ${code}"
 ```
 
-`$?` contient le dernier statut. `0` signifie succès. Un statut non nul signale une erreur ou une condition fausse. Sauvegarde-le aussitôt, car le prochain `echo` le remplace.
+`cat` affiche un message parce que le fichier est absent. Il renvoie aussi un nombre à Bash, appelé **statut**. Bash le place dans `$?`. `0` signifie que la commande a réussi. Les autres valeurs peuvent indiquer une erreur ou un test faux. Sauvegarde le statut aussitôt. Après `echo`, `$?` contient le statut de cet `echo`.
 
 Observe les statuts de `cat /etc/passwd`, `cat /`, `ls` sur un nom absent, puis `touch` et `mkdir` dans `essais`.
 
 `exit 0` termine avec succès et `exit 1` signale une erreur. Sans `exit`, le script transmet le dernier statut. Bash utilise les valeurs de `0` à `255`.
-
-Pour un programme externe, l'enfant charge le programme via un mécanisme comme `execve`, que les fonctions `exec*` peuvent préparer. Le parent attend la fin via un mécanisme comme `wait` et récupère le statut.
 
 ### `if` et `test`
 
@@ -271,7 +271,9 @@ else
 fi
 ```
 
-`if` choisit selon le statut avant `then`. `grep -q` répond par son statut, sans sortie. Le séparateur `;` permet de placer `then` sur la même ligne. Ajoute un cas avec `elif autre_commande; then`, un défaut éventuel avec `else`, et ferme avec `fi`.
+`grep -q` cherche `OK` sans afficher la ligne trouvée. Essaie `grep -q 'OK' donnees/message.txt`, puis `echo "$?"`. Tu obtiens `0`. Recommence avec `INCONNU` et tu obtiens `1`. Dans le bloc ci-dessus, `if` utilise ce statut pour choisir la suite.
+
+`then` ouvre le bloc à exécuter quand le statut vaut `0`. Le `;` permet de placer `then` sur la même ligne que le test. Tu peux ajouter une deuxième condition avec `elif autre_commande; then`. `else` couvre le dernier cas et `fi` ferme l'ensemble.
 
 `test expression` et `[ expression ]` sont équivalents. Espace les crochets et l'expression.
 
@@ -430,9 +432,9 @@ Vérifie avec `bash verifier.sh executables`.
 
 ### Les éléments nouveaux
 
-La factorielle `n!` multiplie les entiers de `1` à `n`. `4! = 24` et `0! = 1`. Adapte l'accumulation de `somme.sh` à un produit.
+La factorielle de `4`, notée `4!`, vaut `1 × 2 × 3 × 4`. Reprends la boucle de `somme.sh`. Pars d'un produit de `1` et multiplie-le par le nombre courant à chaque tour. Pour `4!`, tu obtiens successivement `1`, `2`, `6` et `24`. Pour `0!`, la boucle ne fait aucun tour et le produit reste à `1`.
 
-Valide l'entrée avant de calculer.
+Le script reçoit du texte. Avant de calculer, vérifie qu'il contient seulement des chiffres.
 
 ```bash
 valeur='007'
@@ -441,7 +443,9 @@ if [[ ${valeur} =~ ^[0-9]+$ ]]; then
 fi
 ```
 
-Dans `[[ … ]]`, `=~` vérifie un motif. `^` et `$` bornent le texte. `[0-9]+` exige au moins un chiffre. Laisse le motif sans guillemets. `10#` impose la base dix quand un zéro initial pourrait annoncer l'octal.
+Dans `[[ … ]]`, `=~` vérifie que le texte correspond au motif. Lis-le de gauche à droite. `^` marque le début, `[0-9]+` demande un ou plusieurs chiffres et `$` impose la fin du texte. Laisse le motif sans guillemets pour que Bash interprète ces symboles.
+
+Un zéro initial fait normalement lire le nombre en base huit. Par exemple, `010` vaut alors `8`. Avec `10#`, tu demandes à Bash de lire en base dix, donc `$((10#010))` donne `10`.
 
 ### À toi de construire
 
@@ -455,7 +459,9 @@ Essaie `0`, `1`, `6` et `007`, puis `bash verifier.sh factorielle`. Les essais v
 
 ### Les éléments nouveaux
 
-Réduis le problème à chaque appel. `n! = n × (n - 1)!` et le cas `0! = 1` arrête la récursion.
+Pour calculer `3!`, le script se relance pour calculer `2!`. Les appels continuent jusqu'à `0!`, qui vaut `1`. Quand un programme s'appelle lui-même, on parle de **récursion**.
+
+Les résultats remontent ensuite. L'appel pour `1!` reçoit `1` et calcule `1 × 1`. L'appel pour `2!` calcule `2 × 1`, puis le premier appel calcule `3 × 2` et affiche `6`.
 
 `bash "$0" arguments` rappelle le script si le dossier courant est resté le même.
 
@@ -465,7 +471,7 @@ code=$?
 echo "Valeur : <${resultat}>, statut : ${code}"
 ```
 
-`$(...)` capture la sortie normale. L'affectation reçoit le statut de la commande exécutée. Garde les diagnostics sur la sortie d'erreur.
+`$(...)` récupère ce que le script affiche sur sa sortie normale. Ici, `resultat` contient `essai` et `code` vaut `0`. Dans ton appel récursif, `resultat` contiendra la valeur à multiplier. Garde les diagnostics sur la sortie d'erreur pour que seul le résultat entre dans la variable.
 
 ### À toi de construire
 
@@ -561,7 +567,7 @@ echo "Secteur : ${secteur}"
 
 - `IFS= read -r ligne` préserve espaces et antislashs. `IFS=` évite le découpage et `-r` garde les `\`.
 - `read` renvoie un échec en fin d'entrée. Au clavier, `Ctrl+D` sur une ligne vide signale cette fin.
-- Une dernière portion sans retour peut quand même être stockée. Traite-la si elle contient du texte, puis arrête.
+- Si l'entrée se termine par `2 + 3` sans retour à la ligne, `read` range quand même `2 + 3` dans la variable. Son statut indique la fin de la saisie. Calcule cette dernière expression avant de t'arrêter. Pour essayer ce cas avec ton script, utilise `printf '2 + 3' | bash scripts/calculatrice.sh`.
 
 Bash peut calculer une expression contenue dans une variable :
 
@@ -598,7 +604,7 @@ while IFS= read -r ligne || [ -n "${ligne}" ]; do
 done < donnees/sans-retour.txt
 ```
 
-Le `||` garde la dernière portion non vide même sans retour. Ici, les chevrons servent à montrer la portion lue. Ton lecteur préserve le texte exact. Une ligne vide terminée compte comme une ligne. Un fichier vide en contient zéro.
+Si `read` atteint la fin du fichier sans trouver de retour à la ligne, le `||` permet quand même de traiter le texte lu, s'il y en a. Les chevrons de l'exemple montrent ce que la variable contient. Dans ton lecteur, recopie le texte tel quel. Une ligne vide terminée compte comme une ligne. Un fichier vide en contient zéro.
 
 Pour réutiliser un traitement, une fonction nomme un bloc :
 
@@ -609,13 +615,16 @@ annoncer() {
 annoncer
 ```
 
-Une fonction réutilise son bloc dans le Bash courant. Appelle-la avec une redirection comme `annoncer < fichier`. Pour garder les états entre fichiers, utilise cette forme d'appel et évite la position à droite d'une conduite.
+La fonction s'exécute dans le même Bash que ton script. Appelle ta fonction de lecture avec une redirection, comme `lire_texte < "$fichier"`. Le même compteur peut ainsi servir lorsque tu passes au fichier suivant.
 
 ### À toi de construire, par versions successives
 
 **Crée `scripts/mon_cat.sh [OPTIONS] [FICHIER]…`** avec la commande interne `read`. Réserve le vrai `cat` aux comparaisons dans le terminal.
 
 1. **Lecture.** Affiche un fichier, puis plusieurs, dans l'ordre. Sans fichier, ou pour un argument `-`, lis l'entrée standard. Préserve espaces, antislashs et retours. Test : `bash verifier.sh mon_cat lecture`.
+
+    Essaie `cat donnees/morceau-a.txt donnees/morceau-b.txt`. Le premier fichier contient `debut` sans retour à la ligne. Le second commence par un espace, puis contient `suite` et un retour à la ligne. Tu obtiens une seule ligne, `debut suite`. Ton lecteur doit faire pareil dès cette étape.
+
 2. **Numérotation.** Ajoute `-n` : numérote toutes les lignes à partir de `1`, sans recommencer à chaque fichier. Le préfixe de `cat -n` se produit avec `printf '%6d\t' "${numero}"` : entier sur au moins six colonnes, puis tabulation. Test : `bash verifier.sh mon_cat numeros`.
 3. **Version complète.** Ajoute les options ci-dessous, seules ou regroupées comme `-nsE`. Test : `bash verifier.sh mon_cat`.
 
@@ -627,7 +636,9 @@ Une fonction réutilise son bloc dans le Bash courant. Appelle-la avec une redir
 
 Les options précèdent les fichiers dans les essais. Refuse toute autre option. Avec `-s -n`, numérote seulement les lignes gardées. Signale les fichiers absents ou illisibles et continue. Renvoie `0` si tout réussit et `1` en cas d'erreur.
 
-`donnees/morceau-a.txt` et `donnees/morceau-b.txt` forment une seule ligne. Garde les états « début de ligne » et « ligne vide précédente » entre fichiers. Conserve aussitôt le statut de `read` pour reconnaître un vrai retour. `printf '%s' "${ligne}"` affiche la portion telle quelle.
+Dans l'exemple `debut suite`, affiche un seul numéro, avant `debut`. Quand tu passes au fichier suivant, retiens si tu es encore au milieu d'une ligne. Pour `-s`, retiens aussi si la dernière ligne terminée était vide.
+
+Garde le statut de `read` juste après la lecture. Il te dit si la lecture a trouvé un retour à la ligne. `printf '%s' "$ligne"` affiche le texte lu sans ajouter de retour.
 
 Les données ont des fins de ligne Linux et aucun octet nul. Compare avec `cat` les huit combinaisons de `-n`, `-s`, `-E` sur `donnees/lignes.txt`. Essaie aussi un fichier vide, des espaces et une fin sans retour. Le vérificateur reprend ces comparaisons.
 
@@ -636,6 +647,20 @@ Les données ont des fins de ligne Linux et aucun octet nul. Compare avec `cat` 
 ## Niveau 12 — Écrire ton propre testeur : `tester_script.sh`
 
 Ton testeur vise un script qui reçoit **un argument sans espaces** et produit **un résultat sans espaces**.
+
+Une fois ton testeur écrit, essaie cet appel. Donne d'abord à `factorielle.sh` le droit d'exécution avec `chmod u+x scripts/factorielle.sh`.
+
+```bash
+bash scripts/tester_script.sh ./scripts/factorielle.sh 2=2 3=5
+```
+
+```text
+OK 2 => 2
+NOK 3 => 5, obtenu : 6
+2 tests, 50% OK
+```
+
+Le premier essai vérifie que `2!` donne `2`. Pour le second, on attend volontairement `5` alors que `3!` vaut `6`.
 
 ### Les éléments nouveaux
 

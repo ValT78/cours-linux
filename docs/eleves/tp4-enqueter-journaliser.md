@@ -20,13 +20,14 @@ Travaille dans ce dossier avec ton compte habituel. Si tu reprends le TP plus ta
 
 ## 1. Écrire un premier filtre
 
-Le fichier `donnees/sonde.txt` mélange alertes, codes et dates. Pour ne retenir que le mot `alerte` seul sur sa ligne, essaie cette commande.
+Avec `grep 'alerte' donnees/sonde.txt`, tu trouves aussi bien `alerte` que `alerte sud` et `alertes`. Pour garder uniquement `alerte` sur sa ligne, utilise une **expression régulière**. C’est un motif qui décrit le texte à chercher. Compares :
 
 ```bash
+grep -n 'alerte' donnees/sonde.txt
 grep -En '^alerte$' donnees/sonde.txt
 ```
 
-`grep` affiche les lignes qui correspondent à un motif. `-E` active les expressions régulières étendues et `-n` ajoute les numéros de ligne. `^` marque le début et `$` la fin. Les apostrophes laissent `grep` interpréter le motif.
+Le `^` vérifie que `alerte` est au début de la ligne. Le `$` impose que le mot soit à la fin de la ligne. Tu obtiens `1:alerte`, avec le numéro de ligne ajouté par `-n`. Les apostrophes transmettent le motif tel quel à `grep`. L’option `-E` active les expressions régulières étendues. Tu pourras ainsi utiliser des symboles comme `+` et `|` dans les exemples suivants.
 
 **Crée `compter_alertes.sh`** dans le dossier de l’atelier. Écris ces deux lignes.
 
@@ -41,9 +42,11 @@ La première ligne choisit Bash si tu lances le fichier directement. Dans la sec
 bash compter_alertes.sh
 ```
 
-Tu obtiens `1`. Retire le `$` du motif et relance le script. Tu obtiens `4` car une ligne peut maintenant continuer après `alerte`. Ajoute `-w` pour retenir le mot entier. Le résultat passe à `3`.
+Tu obtiens `1`. Retire le `$` du motif et relance le script. Les lignes qui commencent par `alerte` sont maintenant comptées, même quand du texte suit. Tu obtiens `4`. Ajoute `-w` pour chercher le mot entier. `alerte sud` passe encore, mais `alertes` est écarté. Le résultat passe à `3`.
 
-### Construire un motif
+### Construire un motif de regexp
+
+Les regexp possèdent une syntaxe particulière :
 
 | Écriture | Ce qu’elle reconnaît |
 | --- | --- |
@@ -80,17 +83,19 @@ Le relais doit pouvoir compter les lignes actives d’une configuration SSH.
 - Exige exactement un argument. Sinon, écris `usage : lignes_utiles.sh FICHIER` sur la sortie d’erreur et termine avec `1`.
 - Si le chemin ne désigne pas un fichier ordinaire lisible, écris un diagnostic et termine avec `2`. Vérifie avec `-f` et `-r`.
 
-Commence par afficher les lignes à ignorer avec ton motif. Ancre-le au début, accepte l’indentation, puis cherche un `#` ou la fin de ligne. Inverse la sélection et compte. Pour passer le contenu de n’importe quel fichier à `grep`, utilise `< "$1"`.
+Commence par afficher les lignes à ignorer avec ton motif sur `donnees/sshd_config`. Pars du début de la ligne. Accepte zéro ou plusieurs espaces ou tabulations, puis cherche un `#` ou la fin de la ligne. Quand tu vois les bonnes lignes, ajoute `-v` pour garder les autres et `-c` pour les compter. Dans ton script, `< "$1"` donne à `grep` le contenu du fichier.
 
-Avec GNU `grep`, le statut `0` indique une sélection, `1` une sélection vide, et `2` une erreur. `-q` permet de tester la présence d’une ligne sans l’afficher. Essaie le cas sans correspondance.
+Essaie maintenant un comptage qui ne trouve aucune ligne. Regarde d’abord le nombre affiché par `grep`, puis son statut avec `echo "$?"`.
 
 ```bash
-grep -Eq '^intrus$' donnees/sonde.txt
+grep -Ec '^intrus$' donnees/sonde.txt
 echo "$?"
 if grep -Eq '^alerte$' donnees/sonde.txt; then echo 'Alerte détectée'; fi
 ```
 
-Avec `-c`, `grep` affiche bien `0` quand il ne sélectionne rien, mais renvoie `1`. Récupère `$?` juste après `grep` pour convertir ce cas en succès. En cas d’erreur, garde le statut `2`.
+Le `0` affiché par `grep -c` est le nombre de lignes trouvées. Le `1` qui suit est le statut de `grep` quand aucune ligne ne correspond. Dans le dernier essai, `-q` masque les lignes trouvées et `if` utilise le statut.
+
+Pour ton script, un comptage à zéro est un succès. Récupère `$?` juste après `grep`. Termine avec `0` si `grep` renvoie `0` ou `1`. En cas d’erreur de `grep`, garde le statut `2`.
 
 ```bash
 bash lignes_utiles.sh donnees/sshd_config
@@ -141,7 +146,7 @@ Les deux prochaines commandes utilisent le même principe qu’un script. Le she
 
 ### Trois canaux et un statut
 
-Écris `canaux.c`, puis compile-le.
+Écris ce code dans `canaux.c`. Le programme écrit deux messages sur deux sorties différentes.
 
 ```c
 #include <stdio.h>
@@ -150,27 +155,45 @@ int main(void)
 {
     printf("résultat\n");
     fprintf(stderr, "erreur\n");
-    return 300;
+    return 0;
 }
 ```
 
+Dans le terminal, compile le fichier pour obtenir une commande que tu peux lancer avec `./canaux`.
+
 ```bash
 gcc -Wall -Wextra -Werror -pedantic -o canaux canaux.c
-./canaux > sortie.txt
-echo "$?"
+./canaux > sortie.txt 2> erreur.txt
 cat sortie.txt
-./canaux 2> erreur.txt > /dev/null && echo succès || echo échec
 cat erreur.txt
-ls -l /proc/self/fd 2> erreur.txt
 ```
 
 `-o canaux` nomme l’exécutable et les autres options activent les avertissements et les traitent comme des erreurs. Garde ces options pour les programmes à rendre.
 
-`printf` écrit sur le canal **1**, `fprintf(stderr, …)` sur le **2**. Le shell conserve les huit bits de poids faible du statut, donc `300` donne `44`. `exit(n)`, déclaré dans `<stdlib.h>`, permet aussi de quitter avec un statut. Dans `/proc/self/fd`, `self` désigne ici le processus `ls`. Repère le canal redirigé et celui qui pointe encore vers le terminal.
+`printf` écrit sur le canal **1**, donc `sortie.txt` contient `résultat`. `fprintf(stderr, …)` écrit sur le canal **2**, donc `erreur.txt` contient `erreur`.
+
+Remplace maintenant `return 0` par `return 300`, recompile et affiche le statut du programme.
+
+```bash
+./canaux 2> erreur.txt > /dev/null
+echo "$?"
+```
+
+`/dev/null` reçoit le résultat et le jette. Le shell affiche `44`. Il ne récupère que les huit derniers bits du statut, ce qui revient ici à prendre le reste de `300` divisé par `256`. `exit(n)`, déclaré dans `<stdlib.h>`, permet aussi de quitter avec un statut.
+
+Pour voir où vont les canaux d’un programme, essaie cette commande.
+
+```bash
+ls -l /proc/self/fd 2> erreur.txt
+```
+
+Dans ce chemin, `self` désigne le processus qui consulte le dossier, ici `ls`. `fd` contient les numéros de ses canaux et fichiers ouverts. Repère le canal `2`, qui pointe vers `erreur.txt`, et le canal `1`, qui pointe encore vers le terminal.
 
 ### Ouvrir, écrire, fermer
 
-Un appel système demande un service au noyau. `open` résout le chemin, vérifie les droits et donne le plus petit **descripteur** libre. C’est généralement `3`, car `0` (entrée), `1` et `2` sont déjà ouverts. Le descripteur est le numéro que tu passes à `read`, `write` et `close`.
+Pour écrire dans un fichier, demande d’abord à Linux de l’ouvrir avec `open`. Une demande de ce type au noyau, la partie de Linux qui gère les fichiers, s’appelle un **appel système**.
+
+`open` reçoit le chemin et vérifie les droits. Si le fichier s’ouvre, il renvoie un numéro appelé **descripteur**. C’est souvent `3`, car les canaux `0`, `1` et `2` sont déjà ouverts. Passe ce même numéro à `write` pour écrire dans le fichier, puis à `close` quand tu as fini.
 
 | Option de `open` | Effet |
 | --- | --- |
@@ -269,7 +292,7 @@ if (scanf("%d", &n) != 1 || n < 1) {
 }
 ```
 
-`%d` lit un entier et `&n` donne l’adresse où le ranger. `scanf` doit réussir une conversion avant que tu consultes `n`. Il peut lire un préfixe entier, comme `12` dans `12abc`. Les nombres essayés tiennent dans un `int`.
+`%d` demande de lire un entier et `&n` donne l’adresse où le ranger. `scanf` renvoie `1` s’il a lu un entier. Le test `n < 1` se fait seulement si la lecture a réussi. On vérifie l’entier lu au début de la saisie. Avec `12abc`, `scanf` lit `12`. Avec `abc`, il ne lit aucun entier. Les nombres essayés tiennent dans un `int`.
 
 Prépare chaque ligne dans un tableau de caractères. Par exemple, avec un compteur `i` déjà initialisé à `1` dans le programme.
 
@@ -283,7 +306,7 @@ int longueur = snprintf(ligne, sizeof ligne, "tic %d\n", i);
 **Commande attendue** · `./tictac FICHIER`
 
 1. Exige un seul argument. Sinon, écris `usage : tictac FICHIER` sur la sortie d’erreur et renvoie `1`.
-2. Affiche `Combien de secondes ?` suivi d’un retour à la ligne. Vide le tampon de sortie avec `fflush(stdout)` pour rendre la question visible avant la lecture, y compris si la sortie est redirigée. Lis `N`. Sur une saisie invalide, affiche `tictac : nombre invalide` sur la sortie d’erreur, renvoie `1` et laisse le fichier intact.
+2. Affiche `Combien de secondes ?` suivi d’un retour à la ligne. `printf` peut garder le texte en mémoire un moment, par exemple si la sortie va dans un fichier. Appelle `fflush(stdout)` juste après pour envoyer la question avant d’attendre la réponse. Lis `N`. Sur une saisie invalide, affiche `tictac : nombre invalide` sur la sortie d’erreur, renvoie `1` et laisse le fichier intact.
 3. Après validation, crée ou vide le fichier comme dans `ecrire`. Écris `tic 1` à `tic N`, une ligne à la fois avec `write`, puis `sleep(1)` à chaque tour. Ferme le fichier, puis affiche `N lignes écrites dans FICHIER` avec les valeurs utilisées. Reprends le traitement des erreurs de `ecrire`.
 
 ```bash
@@ -303,10 +326,10 @@ Après le premier essai, le fichier doit contenir `tic 1`, `tic 2` et `tic 3`. L
 Ouvre deux terminaux dans le même dossier. Note tes observations dans `reponses.txt`.
 
 1. Dans le premier, lance `./tictac obs.txt` et saisis `60`.
-2. Dans le second, trouve le processus avec `ps -f -C tictac`. Relève son PID et son PPID. Remplace `PPID` par le numéro du parent dans `ps -fp PPID` pour voir quel programme l’a lancé.
-3. Lance `ls -l /proc/PID/fd` en remplaçant `PID` par le numéro de `tictac`. Note vers quoi pointent les descripteurs ouverts et le numéro d’`obs.txt`.
-4. Dans le second terminal, lance `tail -f obs.txt`. Dans le premier, fais `Ctrl+Z`, attends cinq secondes puis tape `fg`. Observe le fichier pendant l’arrêt et la reprise. Arrête `tail` avec `Ctrl+C` dans son terminal.
-5. Quand la première exécution est terminée, relance `./tictac obs.txt` et saisis `60`. Pendant qu’il écrit, relève son nouveau PID puis lance `kill PID` depuis le second terminal. Relis le fichier et explique ce qu’il reste après l’arrêt.
+2. Dans le second, trouve le processus avec `ps -f -C tictac`. Relève son PID, le numéro du processus, et son PPID, le numéro du processus parent. Remplace `PPID` par le numéro du parent dans `ps -fp PPID` pour voir quel programme l’a lancé.
+3. Lance `ls -l /proc/PID/fd` en remplaçant `PID` par le numéro de `tictac`. Note vers quoi pointent les descripteurs ouverts et le numéro d’`obs.txt`. Quand tu as fini, arrête `tictac` avec `Ctrl+C` dans le premier terminal s’il tourne encore.
+4. Relance `./tictac obs.txt` avec `60`. Une fois les premières lignes écrites, lance `tail -f obs.txt` dans le second terminal. `-f` affiche les nouvelles lignes à mesure qu’elles arrivent. Dans le premier, fais `Ctrl+Z`, attends cinq secondes puis tape `fg`. Observe le fichier pendant l’arrêt et la reprise. Arrête `tail` avec `Ctrl+C` dans son terminal.
+5. Quand cette exécution de `tictac` est terminée, relance `./tictac obs.txt` et saisis `60`. Pendant qu’il écrit, relève son nouveau PID puis lance `kill PID` depuis le second terminal. Relis le fichier et explique ce qu’il reste après l’arrêt.
 
 ## Bonus — Résumer et partager les traces
 
@@ -330,5 +353,3 @@ sed -E 's/[0-9]+/X/g' donnees/sonde.txt
 ## Remettre ton travail
 
 Lance `bash verifier.sh tout`. Dépose **`ecrire.c`, `tictac.c`, `echecs.sh`, `lignes_utiles.sh` et `reponses.txt`** dans l’activité Moodle du TP4. Dépose les cinq fichiers à plat, séparément. Garde les mêmes noms quand tu remplaces une version.
-
-[Manuel de GNU grep](https://www.gnu.org/software/grep/manual/) · [open(2)](https://man7.org/linux/man-pages/man2/open.2.html) · [write(2)](https://man7.org/linux/man-pages/man2/write.2.html) · [scanf(3)](https://man7.org/linux/man-pages/man3/scanf.3.html) · [strace(1)](https://man7.org/linux/man-pages/man1/strace.1.html)

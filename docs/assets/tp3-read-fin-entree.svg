@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="304" viewBox="0 0 640 304" role="img" aria-labelledby="title desc">
+  <title id="title">Traiter la fin de l’entrée après read</title>
+  <desc id="desc">Sauvegarde le statut immédiatement après read. Un statut 0 indique qu’un retour à la ligne a été lu. À la fin du fichier, recopie une dernière portion si elle existe, sans ajouter de retour, puis arrête la lecture de ce fichier.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#355b7e"/>
+    </marker>
+  </defs>
+  <rect width="640" height="304" rx="14" fill="#f7fbff"/>
+  <rect x="143" y="14" width="354" height="53" rx="12" fill="#dce9f5"/>
+  <rect x="16" y="108" width="288" height="158" rx="12" fill="#d9f4e9"/>
+  <rect x="336" y="108" width="288" height="178" rx="12" fill="#fff0d9"/>
+  <g fill="none" stroke="#355b7e" stroke-width="2.5" marker-end="url(#arrow)">
+    <path d="M320 67 V86 H160 V105"/>
+    <path d="M320 67 V86 H480 V105"/>
+  </g>
+  <g fill="#102a43" text-anchor="middle" font-family="Arial, sans-serif">
+    <text x="320" y="48" font-size="23" font-weight="700">Après read, garde son statut</text>
+    <text x="160" y="140" font-size="23" font-weight="700">Statut 0</text>
+    <text x="160" y="168" font-size="20">Retour à la ligne lu</text>
+    <text x="160" y="207" font-size="22">Recopie le texte</text>
+    <text x="160" y="234" font-size="22">et le retour à la ligne.</text>
+    <text x="480" y="140" font-size="23" font-weight="700">Statut 1</text>
+    <text x="480" y="168" font-size="20">Fin du fichier</text>
+    <text x="480" y="207" font-size="22">S’il reste du texte, recopie-le</text>
+    <text x="480" y="234" font-size="22">sans retour à la ligne.</text>
+    <text x="480" y="265" font-size="20">Puis termine la lecture du fichier.</text>
+  </g>
+</svg>

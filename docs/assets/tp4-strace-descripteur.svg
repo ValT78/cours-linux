@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="260" viewBox="0 0 640 260" role="img" aria-labelledby="title desc">
+  <title id="title">Suivre un descripteur dans strace</title>
+  <desc id="desc">Dans cet extrait abrégé, openat renvoie le descripteur 3 pour trace.txt. Les appels write et close reçoivent ensuite ce même 3 comme premier argument.</desc>
+  <rect width="640" height="260" rx="14" fill="#f7fbff"/>
+  <rect x="16" y="50" width="608" height="193" rx="12" fill="#eaf3fb"/>
+  <g fill="#102a43" font-family="Arial, sans-serif">
+    <text x="26" y="33" font-size="22" font-weight="700">Extrait abrégé de strace</text>
+    <g font-size="20" text-anchor="end">
+      <text x="600" y="116">Descripteur renvoyé</text>
+      <text x="600" y="174">Fichier à écrire</text>
+      <text x="600" y="224">Fichier à fermer</text>
+    </g>
+  </g>
+  <g fill="#102a43" font-family="monospace" font-size="23" xml:space="preserve">
+    <text x="34" y="87">openat(…, "trace.txt", …) = <tspan fill="#00624f" font-weight="700">3</tspan></text>
+    <text x="34" y="174">write(<tspan fill="#00624f" font-weight="700">3</tspan>, …)</text>
+    <text x="34" y="224">close(<tspan fill="#00624f" font-weight="700">3</tspan>)</text>
+  </g>
+  <g fill="none" stroke="#90abc4">
+    <path d="M34 140 H600"/>
+    <path d="M34 190 H600"/>
+  </g>
+</svg>

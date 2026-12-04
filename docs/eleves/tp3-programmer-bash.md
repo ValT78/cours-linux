@@ -209,6 +209,8 @@ Essaie de zéro à cinq arguments. Compare `Hello World '!'` et `'Hello World !'
 
 ### Transmettre une variable à un enfant
 
+`bash -c` lance un nouveau Bash qui exécute la commande entre apostrophes. Le Bash de ton terminal est le parent. Celui qu'il vient de lancer est l'enfant. Compare ce que l'enfant affiche dans les deux essais.
+
 ```bash
 secteur_aurore='Aurore Nord'
 bash -c 'echo "Enfant : <${secteur_aurore}>"'
@@ -217,7 +219,7 @@ bash -c 'echo "Enfant : <${secteur_aurore}>"'
 export -n secteur_aurore
 ```
 
-`bash -c` exécute le texte donné dans un Bash enfant. `export` transmet la variable aux futurs enfants. `export -n` garde la valeur locale et arrête sa transmission. `export secteur_aurore='Aurore Nord'` affecte et exporte en une ligne.
+Le premier enfant affiche `<>`. Après `export`, le second affiche `<Aurore Nord>` parce que le parent lui a transmis la valeur. `export -n` garde la valeur dans le parent et arrête de la transmettre aux prochains enfants. `export secteur_aurore='Aurore Nord'` affecte et exporte en une ligne.
 
 Une variable vit jusqu'à `unset` ou à la fin du shell. Les changements d'un enfant restent dans l'enfant.
 
@@ -292,7 +294,7 @@ fi
 
 **Crée `preparation/statut.sh`.** Avec un argument, affiche-le et renvoie `0`. Sinon, écris `usage : statut.sh PARAMETRE` sur la sortie d'erreur et renvoie `1`.
 
-Envoie le diagnostic avec `echo "message" >&2`. Teste zéro, un et deux arguments en séparant les sorties comme ci-dessous.
+Envoie le diagnostic avec `echo "message" >&2`. La redirection `>&2` envoie le texte d'`echo` vers le canal `2`, la sortie d'erreur vue au TP 2. Teste zéro, un et deux arguments en séparant les sorties comme ci-dessous.
 
 ```bash
 bash preparation/statut.sh > rapports/sortie.txt 2> rapports/erreur.txt
@@ -392,6 +394,8 @@ Essaie `alpha 'beta gamma' '' delta`, puis vérifie chacun par son nom avec `ver
 
 ### Sélectionner des fichiers
 
+Essaie `[ -d donnees ]`, puis `echo "$?"`. Tu obtiens `0` parce que `donnees` est un dossier. Refais l'essai avec `[ -f donnees ]`. Tu obtiens `1` parce que `-f` cherche un fichier ordinaire.
+
 | Critère suivi d'un chemin | Ce qu'il vérifie |
 |---|---|
 | `-e`, `-f`, `-d`, `-L` | existence, fichier ordinaire, dossier, lien symbolique |
@@ -485,9 +489,9 @@ Commence par le cas d'arrêt, puis ajoute l'appel récursif. Vérification : `ba
 
 ### Les éléments nouveaux
 
-`-n balise` occupe deux arguments. Vérifie leur présence, examine `$1` avec `if` ou `elif`, garde `$2` et fais `shift 2`. `''` fournit une valeur vide.
+Avec `-n balise -e txt`, `$1` vaut `-n` et `$2` vaut `balise`. Vérifie qu'il reste au moins deux arguments. Examine `$1` avec `if` ou `elif`, garde la valeur de `$2`, puis fais `shift 2`. Tu peux alors lire le couple suivant. `$1` vaut maintenant `-e` et `$2` vaut `txt`. Dans `-e ''`, le deuxième argument est présent et sa valeur est vide.
 
-Assemble le chemin par concaténation. `${repertoire: -1}` lit son dernier caractère. Garde l'espace avant `-1`.
+Pour assembler le chemin, vérifie d'abord s'il faut ajouter un `/`. `${repertoire: -1}` lit le dernier caractère. Tu obtiens `p` pour `/tmp` et `/` pour `/tmp/`. Garde l'espace avant `-1` pour que Bash lise bien une position négative.
 
 ### À toi de construire
 
@@ -533,7 +537,7 @@ Vérification : `bash verifier.sh afficher_contenu`.
 
 Compare `seq 4`, `seq 3 6`, `seq 1 3 9`, `seq 5 -2 -1`, `seq 5 1 2` et `seq 1 0 3`. Une direction incompatible donne une suite vide avec succès. Un pas nul donne une erreur. La borne finale apparaît si la suite l'atteint.
 
-`^[+-]?[0-9]+$` accepte un signe facultatif. Sépare le signe avant d'appliquer `10#`. `${valeur#-}` retire un `-` initial s'il existe. La même forme fonctionne avec `+`.
+Dans `^[+-]?[0-9]+$`, `[+-]` reconnaît un signe et `?` le rend facultatif. Si `valeur` contient `-008`, `${valeur#-}` retire le tiret initial et laisse `008`. Lis ensuite ces chiffres en base dix avec `10#`, puis rends le résultat négatif. Tu obtiens `-8`. `${valeur#+}` retire de la même façon un `+` initial.
 
 ### À toi de construire
 
@@ -596,15 +600,24 @@ Vérifie d'abord au clavier, puis avec `bash verifier.sh calculatrice`.
 
 ### Les éléments nouveaux
 
-Une redirection après `done` fournit le même fichier à toute la boucle :
+Une redirection après `done` fournit le même fichier à toute la boucle. À chaque tour, `read` reprend là où il s'était arrêté. Essaie cette boucle pour voir le texte reçu et le statut de chaque lecture.
 
 ```bash
-while IFS= read -r ligne || [ -n "${ligne}" ]; do
-    printf '<%s>\n' "${ligne}"
+while true; do
+    IFS= read -r ligne
+    statut=$?
+    if [ "$statut" -ne 0 ] && [ -z "$ligne" ]; then
+        break
+    fi
+    printf 'Statut %s, texte <%s>\n' "$statut" "$ligne"
 done < donnees/sans-retour.txt
 ```
 
-Si `read` atteint la fin du fichier sans trouver de retour à la ligne, le `||` permet quand même de traiter le texte lu, s'il y en a. Les chevrons de l'exemple montrent ce que la variable contient. Dans ton lecteur, recopie le texte tel quel. Une ligne vide terminée compte comme une ligne. Un fichier vide en contient zéro.
+`while true` répète la boucle jusqu'au `break`. Garde `$?` juste après `read`. Si tu écris `read … || [ -n "$ligne" ]`, le test de droite peut réussir alors que `read` a atteint la fin du fichier. Le statut du test complet vaut alors `0`.
+
+![Recopie le retour à la ligne si read renvoie 0. En fin de fichier, recopie seulement le texte restant s’il y en a.](../assets/tp3-read-fin-entree.svg)
+
+Les chevrons montrent le texte lu. Ton lecteur doit le recopier tel quel. Une ligne vide terminée compte comme une ligne. Un fichier vide en contient zéro.
 
 Pour réutiliser un traitement, une fonction nomme un bloc :
 
@@ -638,7 +651,7 @@ Les options précèdent les fichiers dans les essais. Refuse toute autre option.
 
 Dans l'exemple `debut suite`, affiche un seul numéro, avant `debut`. Quand tu passes au fichier suivant, retiens si tu es encore au milieu d'une ligne. Pour `-s`, retiens aussi si la dernière ligne terminée était vide.
 
-Garde le statut de `read` juste après la lecture. Il te dit si la lecture a trouvé un retour à la ligne. `printf '%s' "$ligne"` affiche le texte lu sans ajouter de retour.
+Utilise le statut de `read` pour savoir s'il faut recopier un retour à la ligne. `printf '%s' "$ligne"` affiche le texte lu sans en ajouter.
 
 Les données ont des fins de ligne Linux et aucun octet nul. Compare avec `cat` les huit combinaisons de `-n`, `-s`, `-E` sur `donnees/lignes.txt`. Essaie aussi un fichier vide, des espaces et une fin sans retour. Le vérificateur reprend ces comparaisons.
 
@@ -673,7 +686,9 @@ attendu=${cas#*=}
 echo "Entree : ${argument}, attente : ${attendu}"
 ```
 
-`%%=*` retire le plus long suffixe commençant par `=`. `#*=` retire le plus court préfixe finissant par `=`. Vérifie qu'il y a exactement un `=`, deux morceaux non vides et aucun blanc. Dans `[[ … == motif ]]`, `*=*` repère un `=` et `*[[:space:]]*` un blanc.
+Dans `7=49`, `${cas%%=*}` retire `=49` à droite et laisse `7`. `${cas#*=}` retire `7=` à gauche et laisse `49`. Avec plusieurs signes `=`, ces deux écritures coupent au premier. Le `*` représente ici n'importe quel texte.
+
+Vérifie qu'il y a exactement un `=`, deux morceaux non vides et aucun blanc. Dans `[[ … == motif ]]`, `*=*` repère un `=` et `*[[:space:]]*` un blanc.
 
 Lance `"${script}" "${argument}"` dans `$(...)` pour capturer la sortie, puis garde aussitôt son statut. La capture retire les retours finaux. Calcule le pourcentage avec `$((100 * reussis / executes))` si au moins un test a été exécuté.
 

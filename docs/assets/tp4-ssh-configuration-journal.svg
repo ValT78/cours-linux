@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="320" viewBox="0 0 640 320" role="img" aria-labelledby="title desc">
+  <title id="title">Une connexion SSH et ses traces</title>
+  <desc id="desc">Le client ssh tourne sur ton poste et se connecte au serveur sshd sur le relais Aurore. Le serveur lit ses réglages dans sshd_config. Les tentatives de connexion apparaissent dans auth.log.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#355b7e"/>
+    </marker>
+  </defs>
+  <rect width="640" height="320" rx="14" fill="#f7fbff"/>
+  <rect x="200" y="12" width="240" height="65" rx="12" fill="#dce9f5"/>
+  <rect x="16" y="136" width="608" height="165" rx="16" fill="#eaf3fb" stroke="#90abc4"/>
+  <rect x="30" y="212" width="174" height="62" rx="10" fill="#ffffff"/>
+  <rect x="239" y="212" width="162" height="62" rx="10" fill="#b8f3df"/>
+  <rect x="436" y="212" width="174" height="62" rx="10" fill="#ffffff"/>
+  <g fill="none" stroke="#355b7e" stroke-width="2.5" marker-end="url(#arrow)">
+    <path d="M320 77 V209"/>
+    <path d="M204 243 H236"/>
+    <path d="M401 243 H433"/>
+  </g>
+  <g fill="#102a43" text-anchor="middle" font-family="Arial, sans-serif">
+    <text x="320" y="39" font-size="23" font-weight="700">Ton poste</text>
+    <text x="320" y="64" font-size="20">Client ssh</text>
+    <text x="334" y="113" text-anchor="start" font-size="21">Connexion SSH</text>
+    <text x="36" y="172" text-anchor="start" font-size="23" font-weight="700">Relais Aurore</text>
+    <text x="117" y="199" font-size="20">Règles lues</text>
+    <text x="523" y="199" font-size="20">Tentatives consignées</text>
+    <text x="320" y="239" font-size="22" font-weight="700">Serveur</text>
+    <g font-family="monospace" font-size="22">
+      <text x="117" y="251">sshd_config</text>
+      <text x="320" y="263">sshd</text>
+      <text x="523" y="251">auth.log</text>
+    </g>
+  </g>
+</svg>

@@ -71,11 +71,23 @@ Le premier filtre garde `75001` seul sur sa ligne. Le deuxième laisse varier un
 
 **Crée `reperer.sh`** pour afficher d’abord les dates seules au format `JJ/MM/AAAA`, puis les heures au format `HH:MM:SS`, même au milieu d’une ligne. Sur `sonde.txt`, tu dois obtenir une date et deux heures.
 
-Ajoute deux filtres sur `donnees/comptes.txt`. Affiche les comptes dont le shell finit par `bash` ou `zsh`, puis ceux dont l’UID, au troisième champ, a quatre chiffres. `[^:]*:` permet de passer un champ. Vérifie que chaque filtre garde trois comptes.
+Ajoute deux filtres sur `donnees/comptes.txt`. Affiche les comptes dont le shell finit par `bash` ou `zsh`, puis ceux dont l’UID, le numéro du compte au troisième champ, a quatre chiffres.
+
+La ligne d’Alex commence par `alex:x:1001:`. Dans `[^:]*:`, `[^:]` reconnaît un caractère autre que `:` et `*` le répète zéro ou plusieurs fois. Le `:` final fait partie du morceau reconnu. Depuis le début de la ligne, le motif couvre donc `alex:`. Répète-le pour passer aussi `x:` et arriver à `1001`. Vérifie que chaque filtre garde trois comptes.
 
 ## 2. Construire `lignes_utiles.sh`
 
-Le relais doit pouvoir compter les lignes actives d’une configuration SSH.
+SSH permet d’ouvrir un terminal sur une autre machine à travers le réseau. Sur cette machine, le programme `sshd` reçoit les connexions. Il lit ses réglages dans `sshd_config` et les tentatives de connexion sont consignées dans un journal.
+
+![Le poste utilise SSH pour joindre sshd. Sur le relais, sshd lit sa configuration et les tentatives apparaissent dans le journal.](../assets/tp4-ssh-configuration-journal.svg)
+
+Affiche la configuration de test depuis le dossier de l’atelier.
+
+```bash
+cat donnees/sshd_config
+```
+
+Repère `Port 22`. Ce réglage donne à `sshd` le numéro du port réseau sur lequel attendre les connexions. Repère aussi les lignes vides et les commentaires qui commencent par `#`, parfois après des espaces ou des tabulations. Dans ce TP, une ligne comme `AllowUsers alex zoe # …` compte aussi. Elle commence par un réglage.
 
 **Commande attendue** · `bash lignes_utiles.sh FICHIER`
 
@@ -113,7 +125,13 @@ Ajoute `#!/usr/bin/env bash` en tête des scripts à rendre. Pour lancer ton scr
 
 ## 3. Construire `echecs.sh`
 
-Le journal `donnees/auth.log` mélange connexions réussies et échecs. Dans un échec, des mots peuvent s’ajouter avant l’adresse. Extrais donc l’adresse par sa forme.
+Le journal `donnees/auth.log` mélange plusieurs événements de connexion. Voici sa première ligne.
+
+```text
+Nov 3 08:14:03 aurore sshd[1302]: Failed password for root from 203.0.113.7 port 51234 ssh2
+```
+
+À `08:14:03`, `sshd` note un échec de mot de passe pour le compte `root`. Après `from`, `203.0.113.7` est l’adresse IP de la machine d’où vient la tentative. Sur d’autres lignes, le nombre de mots avant l’adresse change. Cherche donc l’adresse à l’aide de sa forme.
 
 ```bash
 grep -Eo '([0-9]{1,3}\.){3}[0-9]{1,3}' donnees/auth.log
@@ -121,7 +139,14 @@ grep -Eo '([0-9]{1,3}\.){3}[0-9]{1,3}' donnees/auth.log
 
 Le groupe « un à trois chiffres suivis d’un point » est répété trois fois, puis viennent les derniers chiffres. Ce motif reconnaît la forme d’une IPv4 et accepte aussi `999.999.999.999`. Dans le journal fourni, chaque échec a une seule adresse source IPv4.
 
-Pour compter des adresses, `sort` rassemble les adresses identiques, puis `uniq -c` compte chaque groupe consécutif. `sort -rn` trie ensuite sur le nombre, en ordre décroissant. `head -n 3` prend les trois premières lignes.
+Essaie le comptage sur trois lignes.
+
+```bash
+printf '%s\n' A B A | uniq -c
+printf '%s\n' A B A | sort | uniq -c
+```
+
+`uniq -c` compte les lignes identiques qui se suivent. Dans le premier essai, les deux `A` sont séparés par `B`. Après `sort`, ils se suivent et tu obtiens `2 A`. Pour les adresses, `sort -rn` triera ensuite les comptes du plus grand au plus petit. `head -n 3` gardera les trois premières lignes.
 
 **Commande attendue** · `bash echecs.sh FICHIER`
 
@@ -202,7 +227,7 @@ Pour écrire dans un fichier, demande d’abord à Linux de l’ouvrir avec `ope
 | `O_TRUNC` | Vide un fichier ouvert en écriture |
 | `O_APPEND` | Place l’écriture à la fin à chaque `write` |
 
-Combine les options avec `|`. `0644` est un mode octal qui demande `rw-r--r--`. Le masque `umask` peut retirer des droits lors de la création. Avec `umask 022`, un nouveau fichier demandé en `0644` a ces droits.
+Dans l’appel C ci-dessous, `|` combine les options d’ouverture dans une même valeur. Lis l’appel dans l’ordre. Ouvre `essai.txt` en écriture. Crée-le s’il manque. Vide-le s’il existe. À la création, `0644` demande les mêmes droits que `chmod 644`, soit `rw-r--r--`. Le premier zéro indique que le nombre est écrit en base huit. Le masque `umask` peut retirer des droits lors de la création. Avec `umask 022`, un nouveau fichier demandé en `0644` a ces droits.
 
 Écris `premier.c`. Il ouvre un fichier, écrit trois octets, puis libère le descripteur.
 
@@ -278,7 +303,11 @@ Le premier contenu est `Bonjour tout le monde`, le second est `nouveau message`.
 strace -e trace=open,openat,write,close ./ecrire trace.txt Bonjour
 ```
 
-Cherche l’ouverture de `trace.txt`, puis les écritures et la fermeture sur le même descripteur. `open` peut apparaître comme `openat` dans la trace. Les ouvertures précédentes servent notamment à charger la bibliothèque C. Si ton environnement bloque `strace`, fais l’essai sur le Linux du cours.
+`strace` affiche les appels système. L’option `-e trace=…` limite l’affichage aux appels de la liste. Cherche d’abord la ligne qui contient `trace.txt`. L’ouverture peut apparaître sous le nom `openat`. Le nombre après le dernier `=` est le descripteur renvoyé. Retrouve-le comme premier argument de `write` et de `close`.
+
+![Dans la trace, le descripteur renvoyé par openat est repris par write et close.](../assets/tp4-strace-descripteur.svg)
+
+Les ouvertures précédentes servent notamment à charger la bibliothèque C. Si ton environnement bloque `strace`, fais l’essai sur le Linux du cours.
 
 ## 6. Construire `tictac.c`
 
@@ -301,7 +330,7 @@ char ligne[32];
 int longueur = snprintf(ligne, sizeof ligne, "tic %d\n", i);
 ```
 
-`snprintf` (dans `<stdio.h>`) reçoit la capacité du tableau. Ici, la ligne tient dans 32 octets. Sa valeur de retour donne le nombre d’octets à passer à `write`. `sleep(1)`, dans `<unistd.h>`, suspend le processus une seconde sans occuper le processeur.
+`snprintf` (dans `<stdio.h>`) prépare le texte dans le tableau `ligne`. `sizeof ligne` donne sa capacité, ici 32 octets. Si `i` vaut `1`, `%d` ajoute le nombre `1` et le tableau reçoit `tic 1\n`. Le texte tient dans le tableau. La fonction renvoie `6`, le nombre d’octets à passer à `write`, retour à la ligne compris. `sleep(1)`, dans `<unistd.h>`, suspend le processus une seconde sans occuper le processeur.
 
 **Commande attendue** · `./tictac FICHIER`
 
